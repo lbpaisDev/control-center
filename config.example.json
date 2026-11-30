@@ -1,0 +1,49 @@
+{
+  "port": 8765,
+  "machine_id": "pc",
+  "machines": { "mac": { "label": "Mac" } },
+
+  "spotify": {
+    "client_id": "",
+    "client_secret": "",
+    "preferred_device": "",
+    "launch_desktop_app": true
+  },
+
+  "weather": {
+    "lat": null,
+    "lon": null,
+    "name": ""
+  },
+
+  "calendar": {
+    "days": 7,
+    "sources": [
+      { "name": "Personal", "url": "", "color": "#4f8cff" }
+    ]
+  },
+
+  "bambu": {
+    "host": "",
+    "serial": "",
+    "access_code": ""
+  },
+
+  "pc": {
+    "disks": ["C:\\"]
+  },
+
+  "forms": [
+    { "label": "Natal 2026", "exec_url": "", "token": "", "form_id": "", "tally": "Prato" }
+  ],
+
+  "countdowns": [
+    { "label": "Jantar de Natal", "date": "2026-12-24", "emoji": "🎄", "show_within_days": 60 }
+  ],
+
+  "night": {
+    "start": "23:30",
+    "end": "07:00",
+    "wake_seconds": 120
+  }
+}

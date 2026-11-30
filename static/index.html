@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Dashboard">
+<title>Dashboard</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <div id="viewport">
+    <div id="track">
+
+      <!-- ============ PAGE 1: Overview (compact widgets; tap a card to open its page) ============ -->
+      <section class="page" id="page-overview" data-title="Overview">
+        <div class="ov-row ov-top">
+          <div class="card ov-clock" data-cmd="page" data-arg="page-home">
+            <div class="clock-row">
+              <div id="ov-time" class="time">--:--</div>
+              <div id="ov-weather-now" class="weather-now"></div>
+            </div>
+            <div id="ov-date" class="date">&nbsp;</div>
+            <div id="ov-weather-days" class="weather-days"></div>
+          </div>
+          <div class="card ov-spotify" data-cmd="page" data-arg="page-home">
+            <div id="ov-sp-msg" class="sp-msg" style="display:none"></div>
+            <div id="ov-sp-player" class="ov-sp">
+              <div class="ov-sp-art">
+                <img id="ov-sp-art" alt="" style="display:none">
+                <div id="ov-sp-art-empty" class="sp-art-empty"></div>
+              </div>
+              <div class="ov-sp-meta">
+                <div class="sp-top"><span class="label">Now playing</span><span id="ov-sp-device" class="sp-device"></span></div>
+                <div id="ov-sp-title" class="sp-title">Nothing playing</div>
+                <div id="ov-sp-artist" class="sp-artist"></div>
+                <div class="sp-track ov-track"><div id="ov-sp-fill" class="sp-fill"></div></div>
+                <div class="sp-times"><span id="ov-sp-pos"></span><span id="ov-sp-dur"></span></div>
+                <div class="ov-sp-controls">
+                  <button class="btn" data-cmd="prev" data-icon="prev"></button>
+                  <button id="ov-sp-play" class="btn play" data-cmd="toggle" data-icon="play"></button>
+                  <button class="btn" data-cmd="next" data-icon="next"></button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="ov-row ov-bottom">
+          <div class="card ov-agenda" data-cmd="page" data-arg="page-home">
+            <h2>Agenda</h2>
+            <div id="ov-cal" class="fade-bottom"></div>
+          </div>
+          <div class="card ov-claude" data-cmd="page" data-arg="page-claude">
+            <h2>Claude</h2>
+            <div id="ov-claude" class="fade-bottom"></div>
+          </div>
+          <div class="ov-stack">
+            <div class="card ov-printer" data-cmd="page" data-arg="page-workshop">
+              <div id="ov-printer"></div>
+            </div>
+            <div class="card ov-pc" data-cmd="page" data-arg="page-workshop">
+              <div id="ov-pc"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ PAGE 2: Home ============ -->
+      <section class="page" id="page-home" data-title="Home">
+        <div class="col col-left">
+          <div class="card" id="clock-card">
+            <div class="clock-row">
+              <div id="time" class="time">--:--</div>
+              <div id="weather-now" class="weather-now"></div>
+            </div>
+            <div id="date" class="date">&nbsp;</div>
+            <div id="weather-days" class="weather-days"></div>
+          </div>
+          <div class="card" id="cal-card">
+            <h2>Agenda</h2>
+            <div id="cal"><div class="muted">Loading…</div></div>
+          </div>
+          <div class="card grow" id="hours-card">
+            <h2>Next 12 hours</h2>
+            <div id="hours"></div>
+          </div>
+        </div>
+        <div class="col col-right">
+          <div class="card grow" id="spotify-card">
+            <div id="sp-bg" class="sp-bg"></div>
+            <div class="sp-shade"></div>
+            <div id="sp-msg" class="sp-msg" style="display:none"></div>
+            <div id="sp-player" class="sp-player">
+              <div class="sp-top">
+                <span class="label">Now playing</span>
+                <span id="sp-device" class="sp-device"></span>
+              </div>
+              <div class="sp-art-wrap">
+                <img id="sp-art" alt="" style="display:none">
+                <div id="sp-art-empty" class="sp-art-empty"></div>
+              </div>
+              <div id="sp-title" class="sp-title">Nothing playing</div>
+              <div id="sp-artist" class="sp-artist"></div>
+              <div id="sp-bar" class="sp-bar" data-cmd="seek"><div class="sp-track"><div id="sp-fill" class="sp-fill"></div></div></div>
+              <div class="sp-times"><span id="sp-pos"></span><span id="sp-dur"></span></div>
+              <div class="sp-controls">
+                <button id="sp-shuffle" class="btn ghost" data-cmd="shuffle" data-icon="shuffle"></button>
+                <button class="btn" data-cmd="prev" data-icon="prev"></button>
+                <button id="sp-play" class="btn play" data-cmd="toggle" data-icon="play"></button>
+                <button class="btn" data-cmd="next" data-icon="next"></button>
+                <button id="sp-repeat" class="btn ghost" data-cmd="repeat" data-icon="repeat"></button>
+              </div>
+              <div class="sp-bottom">
+                <button class="btn sm ghost" data-cmd="vol-down" data-icon="volDown"></button>
+                <div class="sp-vol"><div id="sp-vol-fill" class="sp-vol-fill"></div></div>
+                <button class="btn sm ghost" data-cmd="vol-up" data-icon="volUp"></button>
+                <span class="spacer"></span>
+                <button class="btn sm ghost" data-cmd="devices" data-icon="devices"></button>
+                <button class="btn sm ghost" data-cmd="playlists" data-icon="list"></button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ PAGE 3: Workshop ============ -->
+      <section class="page" id="page-workshop" data-title="Workshop">
+        <div class="col col-half">
+          <div class="card grow" id="printer-card">
+            <h2>Printer</h2>
+            <div id="printer"><div class="muted">Loading…</div></div>
+          </div>
+        </div>
+        <div class="col col-half">
+          <div class="card grow" id="pc-card">
+            <h2 id="pc-title">PC</h2>
+            <div id="pc"><div class="muted">Loading…</div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ PAGE 4: Claude ============ -->
+      <section class="page" id="page-claude" data-title="Claude">
+        <div class="col col-half">
+          <div class="card grow" id="brief-card">
+            <h2>Morning brief <span id="brief-when" class="h2-note"></span></h2>
+            <div id="brief" class="fade-bottom"><div class="muted">Loading…</div></div>
+          </div>
+        </div>
+        <div class="col col-half">
+          <div class="card grow" id="convos-card">
+            <h2>Conversations</h2>
+            <div id="convos" class="fade-bottom"><div class="muted">Loading…</div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- To add a page: copy a <section class="page"> block here, give each card
+           an id, and register a renderer for it in WIDGETS in app.js. -->
+
+    </div>
+  </div>
+
+  <div id="bar">
+    <div id="bar-left"></div>
+    <div id="dots"></div>
+    <div id="bar-right"><span id="machine"></span><span id="claude"></span><span id="conn" class="conn"></span></div>
+  </div>
+</div>
+
+<div id="overlay" style="display:none">
+  <div class="sheet">
+    <div class="sheet-head"><span id="sheet-title"></span><button class="btn sm ghost" data-cmd="sheet-close">&#10005;</button></div>
+    <div id="sheet-body" class="sheet-body scrollable"></div>
+  </div>
+</div>
+
+<div id="night" style="display:none" data-cmd="wake">
+  <div id="night-time"></div>
+  <div id="night-date"></div>
+  <div id="night-extra"></div>
+</div>
+
+<div id="toast" style="display:none"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
