@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Home dashboard server for an old iPad (iOS 9 / Safari 9).
+"""Control Center server: a home dashboard for any browser, down to iOS 9 Safari.
 
 Runs on the PC, collects data in background threads (Spotify, weather,
 calendar, PC stats, Bambu printer, Google Form counts, Claude Code status)
-and serves one ES5 page plus a small JSON API the iPad polls.
+and serves one ES5 page plus a small JSON API the display polls.
 """
 import base64
 import datetime as dt
@@ -43,7 +43,7 @@ def _home_dir():
 HOME_DIR = _home_dir()
 DATA_DIR = os.path.join(HOME_DIR, "data")
 CONFIG_PATH = os.path.join(HOME_DIR, "config.json")
-USER_AGENT = "ipad-dashboard/1.0 (personal home dashboard)"
+USER_AGENT = "control-center/1.0 (personal home dashboard)"
 
 def _setup_logging():
     """Console when there is one, always a small rotating file (pythonw has no console)."""
@@ -161,7 +161,7 @@ _version_cache = {"at": 0.0, "value": ""}
 
 
 def static_version():
-    """Changes when a file in static/ changes, so the iPad reloads itself."""
+    """Changes when a file in static/ changes, so the display reloads itself."""
     if time.time() - _version_cache["at"] < 5:
         return _version_cache["value"]
     h = hashlib.md5()
@@ -207,7 +207,7 @@ STORE = Store()
 
 
 class Poller(threading.Thread):
-    """Runs fn() every `interval` seconds while the iPad is polling. `interval` may be a
+    """Runs fn() every `interval` seconds while a display is polling. `interval` may be a
     function returning the seconds until the next run (for adaptive polling)."""
 
     def __init__(self, key, fn, interval):
@@ -393,7 +393,7 @@ class Spotify:
             until = int(self.blocked_until * 1000)
             if not self.last:
                 return {"status": "rate_limited", "until": until}
-            # keep showing the last state (the iPad moves the progress bar by itself)
+            # keep showing the last state (the display moves the progress bar by itself)
             return dict(self.last, paused_until=until)
         return self.last
 
@@ -516,7 +516,7 @@ class Spotify:
 
 
 class ArtCache:
-    """Proxies Spotify cover art so the iPad never talks HTTPS to the CDN."""
+    """Proxies Spotify cover art so old displays never talk HTTPS to the CDN."""
 
     def __init__(self, size=60):
         self._items = OrderedDict()
@@ -564,7 +564,7 @@ WEATHER_CODES = {
 
 
 class Location:
-    """Where the weather is for: config lat/lon > iPad geolocation > IP lookup."""
+    """Where the weather is for: config lat/lon > display geolocation > IP lookup."""
 
     def __init__(self, cfg):
         self.cfg = cfg
@@ -588,7 +588,7 @@ class Location:
                         or a.get("municipality") or a.get("county") or "")
         except Exception as e:
             log.info("reverse geocode failed: %s", e)
-        self.device_loc = {"lat": lat, "lon": lon, "name": name, "source": "ipad",
+        self.device_loc = {"lat": lat, "lon": lon, "name": name, "source": "device",
                            "at": time.time()}
         write_json_file(self.path, self.device_loc)
         return True
@@ -825,7 +825,7 @@ class Bambu(threading.Thread):
             self.error = "paho-mqtt is not installed"
             return
         client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2,
-                             client_id=f"ipad-dash-{secrets.token_hex(3)}",
+                             client_id=f"control-center-{secrets.token_hex(3)}",
                              protocol=mqtt.MQTTv311)
         client.username_pw_set("bblp", self.code)
         ctx = ssl.create_default_context()
@@ -1163,7 +1163,7 @@ class App:
             self.bambu.start()
 
     def is_night(self):
-        """Inside the configured night window (the iPad shows only a dim clock)."""
+        """Inside the configured night window (the display shows only a dim clock)."""
         n = self.cfg.get("night") or {}
         try:
             s = [int(x) for x in n["start"].split(":")]
@@ -1244,11 +1244,11 @@ PAGE = """<!DOCTYPE html><html><head><meta charset="utf-8"><title>Dashboard</tit
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "ipad-dashboard"
+    server_version = "control-center"
     protocol_version = "HTTP/1.1"
 
     def log_message(self, fmt, *args):
-        pass  # the iPad polls every 2 s; keep the console readable
+        pass  # displays poll every 2 s; keep the console readable
 
     def _send(self, status, body, ctype="application/json; charset=utf-8", extra=None):
         if isinstance(body, (dict, list)):
@@ -1329,7 +1329,7 @@ class Handler(BaseHTTPRequestHandler):
                                          (query.get("state") or [""])[0])
                 APP.pollers["spotify"].kick()
                 return self._page(200, "Spotify connected",
-                                  "You can close this tab. The iPad will update in a few seconds.")
+                                  "You can close this tab. The Control Center will update in a few seconds.")
             if path.startswith("/agent/"):
                 return self._agent_file(path[len("/agent/"):])
             return self._static(path)
@@ -1409,7 +1409,7 @@ def main():
     server.daemon_threads = True
     log.info("Dashboard running (config: %s).", CONFIG_PATH if os.path.exists(CONFIG_PATH)
              else EXAMPLE_CONFIG_PATH)
-    log.info("  iPad:          http://%s:%d", lan_ip(), APP.port)
+    log.info("  LAN:           http://%s:%d", lan_ip(), APP.port)
     log.info("  This PC:       http://127.0.0.1:%d", APP.port)
     if APP.spotify.configured and not APP.spotify.authorized:
         log.info("  Spotify login: %s (open on this PC)", APP.spotify.login_page)

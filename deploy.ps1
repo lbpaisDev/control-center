@@ -1,8 +1,8 @@
 # Copies the dashboard code from this repo (in WSL) to the Windows folder the
 # background task runs from, updates the venv when requirements.txt changed,
-# and restarts the "iPad dashboard" task. Run after changing code in the repo.
+# and restarts the "Control Center" task. Run after changing code in the repo.
 #
-# The task runs from %USERPROFILE%\.ipad-dashboard because the \\wsl.localhost
+# The task runs from %USERPROFILE%\.control-center because the \\wsl.localhost
 # share isn't available before you log in. Layout there:
 #   app\          copy of server.py, static\, requirements.txt (replaced on deploy)
 #   config.json   YOUR settings (created on first deploy, never overwritten)
@@ -11,9 +11,13 @@
 param([switch]$NoRestart)
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $MyInvocation.MyCommand.Path
-$base = Join-Path $env:USERPROFILE '.ipad-dashboard'
+$base = Join-Path $env:USERPROFILE '.control-center'
 $app = Join-Path $base 'app'
 $venv = Join-Path $base 'venv'
+
+if ((Test-Path (Join-Path $env:USERPROFILE '.ipad-dashboard')) -and -not (Test-Path $base)) {
+    throw 'Found an older install in %USERPROFILE%\.ipad-dashboard. Run install-service.ps1 once from an admin PowerShell: it moves it over.'
+}
 
 New-Item -ItemType Directory -Force -Path $app | Out-Null
 foreach ($f in 'server.py', 'requirements.txt', 'config.example.json') {
@@ -57,7 +61,7 @@ Write-Host "Deployed to $app"
 
 # Idle agent: runs in your desktop session (the server runs before login and can't
 # see keyboard/mouse input), so the dashboard knows when this PC is on the KVM.
-$agentTask = 'iPad dashboard agent'
+$agentTask = 'Control Center agent'
 $pyw = Join-Path $venv 'Scripts\pythonw.exe'
 $agentPy = Join-Path $app 'hooks\agent.py'
 if (-not (Get-ScheduledTask -TaskName $agentTask -ErrorAction SilentlyContinue)) {
@@ -68,7 +72,7 @@ if (-not (Get-ScheduledTask -TaskName $agentTask -ErrorAction SilentlyContinue))
         -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1)
     $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
     Register-ScheduledTask -TaskName $agentTask -Action $action -Trigger $trigger -Settings $settings `
-        -Principal $principal -Description 'Tells the iPad dashboard when this PC was last used (KVM switching).' | Out-Null
+        -Principal $principal -Description 'Tells the Control Center when this PC was last used (KVM switching).' | Out-Null
     Write-Host "Registered the '$agentTask' task (runs at logon)."
 }
 if (-not $NoRestart -or (Get-ScheduledTask -TaskName $agentTask).State -ne 'Running') {
@@ -77,11 +81,11 @@ if (-not $NoRestart -or (Get-ScheduledTask -TaskName $agentTask).State -ne 'Runn
 }
 
 if (-not $NoRestart) {
-    $task = Get-ScheduledTask -TaskName 'iPad dashboard' -ErrorAction SilentlyContinue
+    $task = Get-ScheduledTask -TaskName 'Control Center' -ErrorAction SilentlyContinue
     if ($task) {
-        Stop-ScheduledTask -TaskName 'iPad dashboard'
+        Stop-ScheduledTask -TaskName 'Control Center'
         Start-Sleep -Seconds 2
-        Start-ScheduledTask -TaskName 'iPad dashboard'
-        Write-Host 'Restarted the iPad dashboard task.'
+        Start-ScheduledTask -TaskName 'Control Center'
+        Write-Host 'Restarted the Control Center task.'
     }
 }

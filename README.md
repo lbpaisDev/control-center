@@ -1,20 +1,24 @@
-# iPad dashboard
+# Control Center
 
-Turns an iPad 2 (iOS 9.3.5, Safari 9) into a wall dashboard served by this PC:
+A home control center that runs on a Windows PC and shows up in any browser on
+your network: a spare tablet on the wall, a phone, another screen. It even works
+on very old devices: the page is built for an iPad 2 (iOS 9.3.5, Safari 9).
 
-- Clock, date, weather (Open-Meteo, location from the iPad, config or IP)
+- Clock, date, weather (Open-Meteo; location from the display device, config or IP)
 - Spotify now playing + controls (play/pause, skip, seek, volume, shuffle, repeat,
   device switching, playlists). Needs Spotify Premium.
 - Google Calendar (secret iCal address)
 - Bambu printer status over local MQTT (progress, time left, temps, AMS colours)
 - PC stats (CPU, RAM, NVIDIA GPU, disks, network)
 - Claude: daily morning brief + which Claude Code conversations need you
+- Two machines behind a KVM: shows the one that is not on your screens
 - Bottom bar: countdowns, Google Form response counts, page dots, Claude Code status
 - Night mode: dim clock (+ running print, Claude status); tap to wake
 
 The page is plain ES5 + prefixed flexbox because iOS 9 Safari has no ES6, `fetch`
 or CSS grid. Keep it that way when editing `static/app.js`. Don't use emoji for
-icons either: iOS 9 lacks most newer ones; draw them as inline SVG.
+icons either: iOS 9 lacks most newer ones; draw them as inline SVG. The layout is
+designed for 1024x768 landscape.
 
 ## Pages and widgets
 
@@ -35,15 +39,14 @@ bottom bar). After 2 minutes without a touch it slides back to page 1.
   see below), listed by the name they have in the Claude app (read from the
   transcript), with the folder underneath. Kept for 8 h in
   `data/claude_sessions.json`, so restarts don't lose them; deleting a
-  conversation in the app removes it here too. The bottom-bar chip shows anything waiting on you, plus what
-  finished or started in the last 30 min.
-- **Morning brief** is written every day at 07:00 by the *iPad morning brief*
-  scheduled task in the Claude desktop app (Scheduled in the sidebar). It reads
-  Google Calendar, Gmail, Notion and `post_brief.py --context` (Claude sessions,
-  printer), then pipes JSON into `hooks/post_brief.py`, which saves it to
-  `data/brief.json` via `POST /api/brief` (local only). It runs while the app
-  is open; if the app is closed at 07:00 it runs when you next open it.
-  Format: see the docstring in `hooks/post_brief.py`.
+  conversation in the app removes it here too. The bottom-bar chip shows anything
+  waiting on you, plus what finished or started in the last 30 min.
+- **Morning brief** is written every morning by a scheduled task in the Claude
+  desktop app (Scheduled in the sidebar). It reads your calendar, mail, tasks
+  and `post_brief.py --context` (Claude sessions, printer), then pipes JSON into
+  `hooks/post_brief.py`, which saves it to `data/brief.json` via
+  `POST /api/brief` (local only). A ready-made prompt is in
+  `mac/morning-brief-prompt.md`. Format: see the docstring in `hooks/post_brief.py`.
 
 ### Adding a widget
 
@@ -63,16 +66,16 @@ bottom bar). After 2 minutes without a touch it slides back to page 1.
    and a compact renderer (see `renderPrinterMini` / `renderPCMini`). The
    overview grid is 400 + 592 px on top and 290 + 400 + 290 px below; make room
    by narrowing cards or swapping one out.
-5. `deploy.ps1`. Static changes reload on the iPad by themselves; server
+5. `deploy.ps1`. Static changes reload on the display by themselves; server
    changes need the task restart that `deploy.ps1` does.
 
-## Two machines (PC + Mac behind the KVM)
+## Two machines (PC + Mac behind a KVM)
 
-The dashboard runs on the PC and shows the machine that is **not** on the
+The server runs on the PC and shows the machine that is **not** on the
 screens. The KVM moves keyboard and mouse with the displays, so the machine with
 the most recent input is the one you're using:
 
-- **PC side:** the *iPad dashboard agent* task (registered by `deploy.ps1`, runs at
+- **PC side:** the *Control Center agent* task (registered by `deploy.ps1`, runs at
   logon) reports the PC's idle time. The server itself can't: it runs before
   login, in session 0.
 - **Mac side:** `hooks/agent.py --stats` runs from a LaunchAgent and pushes the
@@ -82,7 +85,7 @@ the most recent input is the one you're using:
 The PC Stats and Claude widgets (and the bottom-bar Claude chip) show the
 machine in focus; everything else is shared. The bottom-bar machine chip shows
 which one; tap it to show the other for 15 min. If the Mac is off or asleep, the
-PC is shown.
+PC is shown. With only one machine, none of this appears.
 
 Pushes from another machine need the **agent token**, generated on first start in
 `data\agent_token.txt` (or set `agent_token` in `config.json`).
@@ -90,11 +93,11 @@ Pushes from another machine need the **agent token**, generated on first start i
 **Set up the Mac** (one command in Terminal on the Mac; it asks for the token):
 
 ```bash
-curl -fsSL http://192.168.1.93:8765/agent/install.sh -o /tmp/dash-install.sh && bash /tmp/dash-install.sh
+curl -fsSL http://<pc-ip>:8765/agent/install.sh -o /tmp/cc-install.sh && bash /tmp/cc-install.sh
 ```
 
-It installs into `~/.ipad-dashboard-agent` (no sudo), writes
-`~/.ipad-dashboard-agent.json`, adds the hooks to `~/.claude/settings.json` and
+It installs into `~/.control-center-agent` (no sudo), writes
+`~/.control-center-agent.json`, adds the hooks to `~/.claude/settings.json` and
 starts the LaunchAgent. Run it again to update; `--uninstall` removes it all.
 The Mac's morning brief is a scheduled task in the Mac's Claude app: the prompt is
 in `mac/morning-brief-prompt.md`.
@@ -106,21 +109,22 @@ in focus. Machine labels: `"machines": {"mac": {"label": "Work Mac"}}` in
 
 ## Run (background, from Windows startup)
 
-The server runs as the **iPad dashboard** scheduled task, from a Windows copy in
-`%USERPROFILE%\.ipad-dashboard` (the WSL share isn't there before you log in):
+The server runs as the **Control Center** scheduled task, from a Windows copy in
+`%USERPROFILE%\.control-center` (a WSL share isn't there before you log in):
 
 | Path | What |
 |---|---|
-| `app\` | copy of `server.py`, `static\`, `requirements.txt`, replaced by each deploy |
+| `app\` | copy of `server.py`, `static\`, `hooks\`, `mac\`, replaced by each deploy |
 | `config.json` | **your settings: edit this one**, never overwritten |
-| `data\` | Spotify login, location, `server.log`, never overwritten |
+| `data\` | Spotify login, location, agent token, `server.log`, never overwritten |
 | `venv\` | Python environment |
 
-Install once, from an **admin** PowerShell. It also adds the firewall rule for
-port 8765 on private networks:
+Install once, from an **admin** PowerShell in the repo folder. It also adds the
+firewall rule for port 8765 on private networks (and moves an older
+`.ipad-dashboard` install over, if there is one):
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File \\wsl.localhost\ubuntu\home\lbpais\ipad-dashboard\install-service.ps1
+powershell -ExecutionPolicy Bypass -File .\install-service.ps1
 ```
 
 The task starts 30 s after boot, before anyone logs in, runs as you without a
@@ -130,26 +134,28 @@ never times out.
 After changing code in this repo, deploy (copies it over and restarts the task):
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File \\wsl.localhost\ubuntu\home\lbpais\ipad-dashboard\deploy.ps1
+powershell -ExecutionPolicy Bypass -File .\deploy.ps1
 ```
 
 After editing `config.json`, restart the task:
 
 ```powershell
-Stop-ScheduledTask -TaskName 'iPad dashboard'; Start-ScheduledTask -TaskName 'iPad dashboard'
+Stop-ScheduledTask -TaskName 'Control Center'; Start-ScheduledTask -TaskName 'Control Center'
 ```
 
-Remove: `Unregister-ScheduledTask -TaskName 'iPad dashboard' -Confirm:$false`.
+Remove: `Unregister-ScheduledTask -TaskName 'Control Center' -Confirm:$false`.
 
 Because it runs without a desktop, the server can't open the Spotify app for
-you: start Spotify on the PC yourself (or pick another device on the iPad).
+you: start Spotify on the PC yourself (or pick another device on the display).
 
 ### Run in a console (debugging)
 
 Stop the task first, then `start.ps1` runs the repo's code in a console with the
 same `config.json` and `data\`.
 
-## Configure (`%USERPROFILE%\.ipad-dashboard\config.json`)
+## Configure (`%USERPROFILE%\.control-center\config.json`)
+
+Start from `config.example.json`.
 
 ### Spotify
 1. <https://developer.spotify.com/dashboard> → Create app → Web API.
@@ -160,6 +166,8 @@ same `config.json` and `data\`.
 
 `preferred_device` (default: the PC's hostname) is used when nothing is playing
 and you tap play; if Spotify isn't open on the PC, the server starts it.
+Polling adapts (5 s while playing, 30 s idle, 120 s at night) and a Spotify
+rate limit is respected until its Retry-After passes.
 
 ### Calendar
 Google Calendar → Settings → your calendar → Integrate calendar → *Secret address
@@ -172,12 +180,12 @@ number: Bambu Studio → Device, or the printer's settings. Fill `bambu.host`,
 
 ### Weather
 Set `weather.lat/lon` (and `name`) to pin a place; that always wins. Leave them
-`null` to use the iPad's location (allow it when Safari asks), falling back to
-an IP-based guess.
+`null` to use the display device's location (allow it when the browser asks),
+falling back to an IP-based guess.
 
 ### Forms (optional)
-Uses the Forms helper Apps Script (`getResponses`). Fill `exec_url`, `token`,
-`form_id`; `tally` is the question whose answers are counted (e.g. `Prato`).
+Uses a Google Forms helper Apps Script (`getResponses`). Fill `exec_url`, `token`,
+`form_id`; `tally` is the question whose answers are counted.
 
 ### Countdowns / night
 `countdowns`: `{label, date: "YYYY-MM-DD", emoji, show_within_days}`.
@@ -186,29 +194,34 @@ Uses the Forms helper Apps Script (`getResponses`). Fill `exec_url`, `token`,
 ## Claude Code status (optional)
 
 Add to `~/.claude/settings.json` (Windows side) so the footer shows when Claude
-is working, finished, or waiting for you:
+is working, finished, or waiting for you. Use the path of your checkout:
 
 ```json
 {
   "hooks": {
-    "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "python \\\\wsl.localhost\\ubuntu\\home\\lbpais\\ipad-dashboard\\hooks\\claude_status.py" }] }],
-    "Notification":     [{ "hooks": [{ "type": "command", "command": "python \\\\wsl.localhost\\ubuntu\\home\\lbpais\\ipad-dashboard\\hooks\\claude_status.py" }] }],
-    "Stop":             [{ "hooks": [{ "type": "command", "command": "python \\\\wsl.localhost\\ubuntu\\home\\lbpais\\ipad-dashboard\\hooks\\claude_status.py" }] }],
-    "SessionEnd":       [{ "hooks": [{ "type": "command", "command": "python \\\\wsl.localhost\\ubuntu\\home\\lbpais\\ipad-dashboard\\hooks\\claude_status.py" }] }]
+    "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "python", "args": ["C:\\path\\to\\control-center\\hooks\\claude_status.py"], "timeout": 5 }] }],
+    "Notification":     [{ "hooks": [{ "type": "command", "command": "python", "args": ["C:\\path\\to\\control-center\\hooks\\claude_status.py"], "timeout": 5 }] }],
+    "Stop":             [{ "hooks": [{ "type": "command", "command": "python", "args": ["C:\\path\\to\\control-center\\hooks\\claude_status.py"], "timeout": 5 }] }],
+    "SessionEnd":       [{ "hooks": [{ "type": "command", "command": "python", "args": ["C:\\path\\to\\control-center\\hooks\\claude_status.py"], "timeout": 5 }] }]
   }
 }
 ```
 
-The hook never fails a turn: if the dashboard is off it silently does nothing.
+The hook never fails a turn: if the server is off it silently does nothing.
 
-## iPad setup
+## Display setup
 
-1. Safari → `http://<pc-ip>:8765` → Share → **Add to Home Screen** (runs full screen).
+Open `http://<pc-ip>:8765` on the device (the server log prints the address).
+For an old iPad as a wall display:
+
+1. Safari → the address → Share → **Add to Home Screen** (runs full screen).
 2. Settings → Display & Brightness → Auto-Lock → **Never**.
 3. Settings → General → Accessibility → **Guided Access** on; open the dashboard,
    triple-click Home → Start. Locks the iPad to the dashboard.
 4. Keep it in landscape. Watch the old battery for swelling; a smart plug that
    cuts charging part of the day helps.
+
+`print/` has a parametric FreeCAD desk stand for an iPad 2 with a cable channel.
 
 The page reloads itself when files in `static/` change and every 12 hours.
 

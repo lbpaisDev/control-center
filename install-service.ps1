@@ -3,24 +3,43 @@
 # logs in. Run ONCE from an elevated PowerShell (Run as administrator), signed
 # in as yourself:
 #
-#   powershell -ExecutionPolicy Bypass -File \\wsl.localhost\ubuntu\home\lbpais\ipad-dashboard\install-service.ps1
+#   powershell -ExecutionPolicy Bypass -File .\install-service.ps1
 #
 # What it does:
-#   1. deploy.ps1: copies the code to %USERPROFILE%\.ipad-dashboard\app,
+#   1. deploy.ps1: copies the code to %USERPROFILE%\.control-center\app,
 #      moves config.json + data\ there on first run, sets up the venv.
-#   2. Replaces the "iPad dashboard" task with one that starts 30 s after
+#   2. Replaces the "Control Center" task with one that starts 30 s after
 #      boot, runs as you without storing your password (S4U, no window), retries
 #      every minute if it fails, and never times out.
 #   3. Allows TCP 8765 through Windows Firewall on PRIVATE networks only
 #      (skip with -NoFirewall).
 #   4. Starts it.
-# Remove later:  Unregister-ScheduledTask -TaskName 'iPad dashboard' -Confirm:$false
+# Remove later:  Unregister-ScheduledTask -TaskName 'Control Center' -Confirm:$false
 param([switch]$NoFirewall)
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $MyInvocation.MyCommand.Path
-$base = Join-Path $env:USERPROFILE '.ipad-dashboard'
-$taskName = 'iPad dashboard'
+$base = Join-Path $env:USERPROFILE '.control-center'
+$taskName = 'Control Center'
 $port = 8765
+
+# Older installs were called "iPad dashboard" and lived in %USERPROFILE%\.ipad-dashboard:
+# stop and remove those tasks and the firewall rule, then move the folder (settings,
+# data, agent token) over. The venv is rebuilt because venvs don't survive a move.
+$oldBase = Join-Path $env:USERPROFILE '.ipad-dashboard'
+foreach ($old in 'iPad dashboard', 'iPad dashboard agent') {
+    if (Get-ScheduledTask -TaskName $old -ErrorAction SilentlyContinue) {
+        Stop-ScheduledTask -TaskName $old -ErrorAction SilentlyContinue
+        Unregister-ScheduledTask -TaskName $old -Confirm:$false
+        Write-Host "Removed the old '$old' task."
+    }
+}
+Get-NetFirewallRule -DisplayName 'iPad dashboard' -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+if ((Test-Path $oldBase) -and -not (Test-Path $base)) {
+    Start-Sleep -Seconds 2
+    Move-Item -Path $oldBase -Destination $base
+    Remove-Item -Recurse -Force (Join-Path $base 'venv') -ErrorAction SilentlyContinue
+    Write-Host "Moved $oldBase to $base."
+}
 
 & (Join-Path $repo 'deploy.ps1') -NoRestart
 
@@ -45,12 +64,12 @@ $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) 
 $principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType S4U -RunLevel Limited
 Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Settings $settings `
     -Principal $principal -Force `
-    -Description "Serves the iPad wall dashboard on port $port. Code: $app, deployed from ~/ipad-dashboard (WSL)." | Out-Null
+    -Description "Serves the Control Center on port $port. Code: $app, deployed from $repo." | Out-Null
 Write-Host "Registered task '$taskName' (starts at boot, runs as $env:USERNAME)."
 
 if (-not $NoFirewall) {
-    if (-not (Get-NetFirewallRule -DisplayName 'iPad dashboard' -ErrorAction SilentlyContinue)) {
-        New-NetFirewallRule -DisplayName 'iPad dashboard' -Direction Inbound -Protocol TCP `
+    if (-not (Get-NetFirewallRule -DisplayName 'Control Center' -ErrorAction SilentlyContinue)) {
+        New-NetFirewallRule -DisplayName 'Control Center' -Direction Inbound -Protocol TCP `
             -LocalPort $port -Action Allow -Profile Private | Out-Null
         Write-Host "Firewall: allowed TCP $port on private networks."
     }
@@ -65,7 +84,7 @@ Start-ScheduledTask -TaskName $taskName
 Start-Sleep -Seconds 6
 try {
     $s = Invoke-RestMethod "http://127.0.0.1:$port/api/state" -TimeoutSec 5
-    Write-Host "Running. Weather: $($s.weather.status), PC: $($s.pc.status). iPad URL is in $base\data\server.log"
+    Write-Host "Running. Weather: $($s.weather.status), PC: $($s.pc.status). The LAN address is in $base\data\server.log"
 } catch {
     Write-Warning "Started, but no answer yet. Check $base\data\server.log"
 }

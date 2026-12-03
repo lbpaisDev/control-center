@@ -34,11 +34,11 @@
   },
 
   "forms": [
-    { "label": "Natal 2026", "exec_url": "", "token": "", "form_id": "", "tally": "Prato" }
+    { "label": "Party RSVPs", "exec_url": "", "token": "", "form_id": "", "tally": "Dish" }
   ],
 
   "countdowns": [
-    { "label": "Jantar de Natal", "date": "2026-12-24", "emoji": "🎄", "show_within_days": 60 }
+    { "label": "Christmas dinner", "date": "2026-12-24", "emoji": "🎄", "show_within_days": 60 }
   ],
 
   "night": {

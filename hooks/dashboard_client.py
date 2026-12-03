@@ -2,17 +2,17 @@
 
 On the PC that runs the dashboard nothing needs configuring: it posts to
 127.0.0.1 as machine "pc". On another machine (the Mac) create
-~/.ipad-dashboard-agent.json:
+~/.control-center-agent.json:
 
-    {"url": "http://192.168.1.93:8765", "machine": "mac", "token": "<agent token>"}
+    {"url": "http://<pc-ip>:8765", "machine": "mac", "token": "<agent token>"}
 
-The token is in %USERPROFILE%\\.ipad-dashboard\\data\\agent_token.txt on the PC.
+The token is in %USERPROFILE%\\.control-center\\data\\agent_token.txt on the PC.
 """
 import json
 import os
 import urllib.request
 
-CONFIG_PATH = os.path.join(os.path.expanduser("~"), ".ipad-dashboard-agent.json")
+CONFIG_PATH = os.path.join(os.path.expanduser("~"), ".control-center-agent.json")
 
 
 def config():

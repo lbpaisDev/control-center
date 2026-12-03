@@ -1,10 +1,10 @@
-# Starts the iPad dashboard server with Windows Python.
-# The venv lives on the Windows side (%USERPROFILE%\.ipad-dashboard) because a
+# Starts the Control Center server with Windows Python.
+# The venv lives on the Windows side (%USERPROFILE%\.control-center) because a
 # venv on the \\wsl.localhost share is slow; the code itself stays in WSL.
-# The "iPad dashboard" scheduled task (install-autostart.ps1) uses the same venv.
+# The "Control Center" scheduled task (install-autostart.ps1) uses the same venv.
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
-$venv = Join-Path $env:USERPROFILE '.ipad-dashboard\venv'
+$venv = Join-Path $env:USERPROFILE '.control-center\venv'
 $py = Join-Path $venv 'Scripts\python.exe'
 $req = Join-Path $here 'requirements.txt'
 $stamp = Join-Path $venv 'requirements.sha'
@@ -24,7 +24,7 @@ if ($hash -ne $old) {
 }
 
 # Use the same settings and data as the background task once it is installed.
-$home_ = Join-Path $env:USERPROFILE '.ipad-dashboard'
+$home_ = Join-Path $env:USERPROFILE '.control-center'
 if (Test-Path (Join-Path $home_ 'config.json')) {
     & $py -u (Join-Path $here 'server.py') --home $home_
 } else {

@@ -7,7 +7,7 @@
                                    the printer's state.
   python post_brief.py < brief.json
                                    saves the brief as this machine's (shown on the
-                                   iPad's Claude page when this machine is in
+                                   Claude page when this machine is in
                                    focus). Reads JSON from stdin.
 
 Which dashboard and machine: see dashboard_client.py.

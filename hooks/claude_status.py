@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Claude Code hook: tells the iPad dashboard what Claude is doing.
+"""Claude Code hook: tells the Control Center what Claude is doing.
 
 Wire it to the UserPromptSubmit, Notification, Stop and SessionEnd hook events.
 It reads the hook JSON from stdin, posts a short status to the local dashboard

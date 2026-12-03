@@ -1,6 +1,6 @@
 /*
- * iPad dashboard client.
- * ES5 ONLY: this runs on iOS 9 Safari (iPad 2). No let/const, arrow functions,
+ * Control Center client.
+ * ES5 ONLY: it must run on iOS 9 Safari (e.g. an iPad 2). No let/const, arrow functions,
  * template strings, fetch, classes, Element.closest or Intl.
  *
  * Layout: pages in index.html (<section class="page">) sit side by side in a
@@ -62,7 +62,7 @@
   };
 
   var state = null;          // last /api/state
-  var clockOffset = 0;       // server clock minus iPad clock
+  var clockOffset = 0;       // server clock minus device clock
   var version = null;
   var failures = 0;
   var lastCmdAt = 0;         // ignore polls sent before the last Spotify command

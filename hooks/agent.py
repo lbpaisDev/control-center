@@ -3,10 +3,10 @@
 (keyboard/mouse) and, with --stats, its CPU/RAM/disk/network.
 
 The KVM moves keyboard and mouse with the screens, so the machine with the most
-recent input is the one on the screens and the iPad shows the other one.
+recent input is the one on the screens and the Control Center shows the other one.
 
 - Mac:  runs at login from a LaunchAgent (see mac/install.sh), with --stats.
-- PC:   runs at logon from the "iPad dashboard agent" task, idle only (the
+- PC:   runs at logon from the "Control Center agent" task, idle only (the
         dashboard server, running on the PC, collects the PC's stats itself; it
         can't read idle time because it runs before login, in session 0).
 

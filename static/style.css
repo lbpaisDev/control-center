@@ -1,4 +1,4 @@
-/* Targets iOS 9 Safari (iPad 2, 1024x768 landscape).
+/* Works on iOS 9 Safari (e.g. iPad 2); designed for 1024x768 landscape.
    No CSS grid, no CSS variables, no backdrop-filter; flexbox and transforms
    get -webkit- fallbacks. Colours used throughout:
      text #eef1f5   muted #8b93a1   faint #5b6270
