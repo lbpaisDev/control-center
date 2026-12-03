@@ -417,6 +417,50 @@
     renderSpotify();
   }
 
+  var SP_STATE_ICONS = {
+    wait: '<svg viewBox="0 0 24 24"><path d="M6 2h12v2h-1v3.2a5 5 0 0 1-2.4 4.3L13.4 12l1.2.5A5 5 0 0 1 17 16.8V20h1v2H6v-2h1v-3.2a5 5 0 0 1 2.4-4.3l1.2-.5-1.2-.5A5 5 0 0 1 7 7.2V4H6zm3 2v3.2c0 1 .6 2 1.5 2.4L12 10.3l1.5-.7c.9-.4 1.5-1.4 1.5-2.4V4zm3 9.7l-1.5.7c-.9.4-1.5 1.4-1.5 2.4V20h6v-3.2c0-1-.6-2-1.5-2.4z"/></svg>',
+    alert: '<svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-1 5h2v7h-2zm0 9h2v2h-2z"/></svg>',
+    key: '<svg viewBox="0 0 24 24"><path d="M7 10V7a5 5 0 0 1 10 0v3h1v12H6V10zm2 0h6V7a3 3 0 0 0-6 0zm2 4v4h2v-4z"/></svg>',
+    note: ICONS.note
+  };
+
+  function fmtWait(ms) {
+    var m = Math.max(1, Math.ceil(ms / 60000));
+    if (m < 60) return m + ' min';
+    var h = Math.floor(m / 60);
+    return h + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : '');
+  }
+
+  function spState(icon, cls, title, text, pill) {
+    return '<div class="sp-state ' + cls + '"><div class="sp-state-icon">' + SP_STATE_ICONS[icon] + '</div>' +
+      '<div class="sp-state-title">' + title + '</div>' +
+      (text ? '<div class="sp-state-text">' + text + '</div>' : '') +
+      (pill ? '<div class="sp-state-pill">' + pill + '</div>' : '') + '</div>';
+  }
+
+  /** The card's content when there is no player to show. */
+  function spotifyState(sp) {
+    if (!sp) return spState('note', 'loading', 'Connecting to Spotify…', '', '');
+    if (sp.status === 'rate_limited') {
+      return spState('wait', 'wait', 'Spotify needs a short break',
+        'The dashboard asked too often. Music keeps playing on your devices; ' +
+        'the controls come back here at ' + fmtTime(new Date(sp.until)) + '.',
+        'Back in ' + fmtWait(sp.until - now()));
+    }
+    if (sp.status === 'not_configured') {
+      return spState('key', 'setup', 'Spotify isn\'t set up yet',
+        'Add your app\'s <code>client_id</code> and <code>client_secret</code> to <code>config.json</code>, then restart the server.', '');
+    }
+    if (sp.status === 'login_needed') {
+      return spState('key', 'setup', 'Log in to Spotify', 'On the PC, open <code>' + esc(sp.login_url) + '</code> once.', '');
+    }
+    return spState('alert', 'error', 'Can\'t reach Spotify', esc(sp.error || 'Trying again shortly.'), '');
+  }
+
+  function spPausedChip(until) {
+    return '<span class="sp-paused-chip">' + SP_STATE_ICONS.wait + 'Updates paused · back ' + fmtTime(new Date(until)) + '</span>';
+  }
+
   function renderSpotify() {
     var sp = spotify();
     var usable = sp && (sp.status === 'ok' || sp.status === 'idle');
@@ -425,19 +469,13 @@
     show('ov-sp-player', usable);
     show('ov-sp-msg', !usable);
     if (!usable) {
-      var msg = 'Loading Spotify…';
-      if (sp && sp.status === 'not_configured') {
-        msg = 'Spotify is not set up yet. Add your app\'s <code>client_id</code> and ' +
-          '<code>client_secret</code> to <code>config.json</code> and restart the server.';
-      } else if (sp && sp.status === 'login_needed') {
-        msg = 'Log in to Spotify once on the PC: open<br><code>' + esc(sp.login_url) + '</code>';
-      } else if (sp && sp.error) {
-        msg = esc(sp.error);
-      }
+      var msg = spotifyState(sp);
       setHtml('sp-msg', msg);
       setHtml('ov-sp-msg', msg);
       return;
     }
+    setHtml('sp-paused', sp.paused_until ? spPausedChip(sp.paused_until) : '');
+    setHtml('ov-sp-paused', sp.paused_until ? spPausedChip(sp.paused_until) : '');
     var playing = sp.status === 'ok';
     var src = playing && sp.art ? '/api/art?u=' + encodeURIComponent(sp.art) : '';
     var img = $('sp-art');

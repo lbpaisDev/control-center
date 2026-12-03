@@ -389,11 +389,12 @@ class Spotify:
             return {"status": "login_needed", "login_url": self.login_page}
         try:
             self.last = self._read_player()
-        except RateLimited as e:
+        except RateLimited:
+            until = int(self.blocked_until * 1000)
             if not self.last:
-                raise
+                return {"status": "rate_limited", "until": until}
             # keep showing the last state (the iPad moves the progress bar by itself)
-            return dict(self.last, note=str(e))
+            return dict(self.last, paused_until=until)
         return self.last
 
     def _read_player(self):
