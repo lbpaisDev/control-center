@@ -92,8 +92,9 @@ def write_json_file(path, data):
     os.replace(tmp, path)
 
 
-def http_request(method, url, headers=None, body=None, timeout=10, raw=False):
-    """Small urllib wrapper. Returns (status, parsed JSON | text | bytes | None)."""
+def http_request(method, url, headers=None, body=None, timeout=10, raw=False, resp_headers=None):
+    """Small urllib wrapper. Returns (status, parsed JSON | text | bytes | None).
+    Pass a dict as resp_headers to receive the response headers."""
     headers = dict(headers or {})
     headers.setdefault("User-Agent", USER_AGENT)
     data = None
@@ -110,8 +111,12 @@ def http_request(method, url, headers=None, body=None, timeout=10, raw=False):
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             status, payload = resp.status, resp.read()
+            hdrs = resp.headers
     except urllib.error.HTTPError as e:
         status, payload = e.code, e.read()
+        hdrs = e.headers
+    if resp_headers is not None and hdrs is not None:
+        resp_headers.update({k.lower(): v for k, v in hdrs.items()})
     if raw:
         return status, payload
     if not payload:
@@ -202,7 +207,8 @@ STORE = Store()
 
 
 class Poller(threading.Thread):
-    """Runs fn() every `interval` seconds while the iPad is polling."""
+    """Runs fn() every `interval` seconds while the iPad is polling. `interval` may be a
+    function returning the seconds until the next run (for adaptive polling)."""
 
     def __init__(self, key, fn, interval):
         super().__init__(daemon=True, name=f"poll-{key}")
@@ -222,7 +228,11 @@ class Poller(threading.Thread):
                 except Exception as e:  # keep the loop alive whatever happens
                     log.warning("%s: %s", self.key, e)
                     STORE.set(self.key, {"status": "error", "error": str(e)[:300]})
-            self._wake.wait(self.interval)
+            try:
+                wait = self.interval() if callable(self.interval) else self.interval
+            except Exception:
+                wait = 30
+            self._wake.wait(max(1.0, wait))
             self._wake.clear()
 
 
@@ -237,8 +247,17 @@ def pick_image(images, target):
     return best.get("url")
 
 
+class RateLimited(RuntimeError):
+    pass
+
+
 class Spotify:
+    """Spotify's Web API rate-limits per app over a rolling window. So: poll every
+    PLAYING_S while music plays (and right after a track should end), IDLE_S when
+    paused or idle, NIGHT_S during night mode; and after a 429 make no request at
+    all until its Retry-After has passed (retrying sooner only extends the block)."""
     API = "https://api.spotify.com/v1"
+    PLAYING_S, IDLE_S, NIGHT_S = 5, 30, 120
     SCOPES = ("user-read-playback-state user-modify-playback-state "
               "user-read-currently-playing playlist-read-private playlist-read-collaborative")
 
@@ -253,6 +272,25 @@ class Spotify:
         self.token = read_json_file(self.token_path)
         self._oauth_state = None
         self._lock = threading.Lock()
+        # no requests before this time (after a 429); saved so restarts and deploys respect it
+        self.block_path = os.path.join(DATA_DIR, "spotify_block.json")
+        self.blocked_until = float((read_json_file(self.block_path, {}) or {}).get("until", 0))
+        self.last = None           # last good poll result, kept while rate-limited
+        self.is_night = lambda: False
+
+    def next_interval(self):
+        """Seconds until the next poll."""
+        now = time.time()
+        if now < self.blocked_until:
+            return self.blocked_until - now + 1
+        if self.is_night():
+            return self.NIGHT_S
+        last = self.last or {}
+        if not last.get("is_playing"):
+            return self.IDLE_S
+        # poll again just after the current track should end, so the next one shows quickly
+        left = (last.get("duration_ms", 0) - last.get("progress_ms", 0)) / 1000 - (now - last.get("fetched_at", now))
+        return min(self.PLAYING_S, left + 1.5) if left > 0 else self.PLAYING_S
 
     @property
     def configured(self):
@@ -313,14 +351,35 @@ class Spotify:
             return self.token["access_token"]
 
     def api(self, method, path, body=None, params=None):
+        if time.time() < self.blocked_until:
+            raise RateLimited(self._blocked_msg())
         url = self.API + path + ("?" + urllib.parse.urlencode(params) if params else "")
-        status, data = http_request(method, url, body=body,
+        hdrs = {}
+        status, data = http_request(method, url, body=body, resp_headers=hdrs,
                                     headers={"Authorization": "Bearer " + self._access_token()})
         if status == 401:
+            hdrs = {}
             status, data = http_request(
-                method, url, body=body,
+                method, url, body=body, resp_headers=hdrs,
                 headers={"Authorization": "Bearer " + self._access_token(force_refresh=True)})
+        if status == 429:
+            try:
+                retry = int(float(hdrs.get("retry-after", "30")))
+            except ValueError:
+                retry = 30
+            retry = max(5, retry)
+            self.blocked_until = time.time() + retry
+            try:
+                write_json_file(self.block_path, {"until": self.blocked_until})
+            except OSError:
+                pass
+            log.warning("spotify: rate-limited (429), pausing all Spotify requests for %d s", retry)
+            raise RateLimited(self._blocked_msg())
         return status, data
+
+    def _blocked_msg(self):
+        until = dt.datetime.fromtimestamp(self.blocked_until).strftime("%H:%M")
+        return f"Spotify asked the dashboard to slow down. Back at {until}."
 
     # -- reading -----------------------------------------------------------
     def poll(self):
@@ -328,6 +387,16 @@ class Spotify:
             return {"status": "not_configured"}
         if not self.authorized:
             return {"status": "login_needed", "login_url": self.login_page}
+        try:
+            self.last = self._read_player()
+        except RateLimited as e:
+            if not self.last:
+                raise
+            # keep showing the last state (the iPad moves the progress bar by itself)
+            return dict(self.last, note=str(e))
+        return self.last
+
+    def _read_player(self):
         status, d = self.api("GET", "/me/player", params={"additional_types": "episode"})
         if status == 204 or not d:
             return {"status": "idle", "fetched_at": time.time()}
@@ -1069,6 +1138,7 @@ class App:
         self.cfg = cfg
         self.port = int(cfg.get("port", 8765))
         self.spotify = Spotify(cfg.get("spotify") or {}, self.port)
+        self.spotify.is_night = self.is_night
         self.art = ArtCache()
         self.location = Location(cfg.get("weather") or {})
         self.machines = Machines(cfg)
@@ -1078,7 +1148,7 @@ class App:
         b = cfg.get("bambu") or {}
         self.bambu = Bambu(b) if all(b.get(k) for k in ("host", "serial", "access_code")) else None
         self.pollers = {
-            "spotify": Poller("spotify", self.spotify.poll, 3),
+            "spotify": Poller("spotify", self.spotify.poll, self.spotify.next_interval),
             "weather": Poller("weather", lambda: fetch_weather(self.location), 900),
             "calendar": Poller("calendar", lambda: fetch_calendar(cfg), 600),
             "pc": Poller("pc", PCStats(cfg.get("pc") or {}), 3),
@@ -1090,6 +1160,18 @@ class App:
             p.start()
         if self.bambu:
             self.bambu.start()
+
+    def is_night(self):
+        """Inside the configured night window (the iPad shows only a dim clock)."""
+        n = self.cfg.get("night") or {}
+        try:
+            s = [int(x) for x in n["start"].split(":")]
+            e = [int(x) for x in n["end"].split(":")]
+        except (KeyError, ValueError, AttributeError):
+            return False
+        now = dt.datetime.now()
+        m, s, e = now.hour * 60 + now.minute, s[0] * 60 + s[1], e[0] * 60 + e[1]
+        return (s <= m < e) if s < e else (m >= s or m < e)
 
     @staticmethod
     def _agent_token(cfg):
