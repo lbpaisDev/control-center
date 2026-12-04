@@ -944,7 +944,7 @@
   function renderClaude(s) {
     var briefs = [];
     for (var bi = 0; bi < (s.shown || []).length; bi++) {
-      if (s.shown[bi].brief) briefs.push({ label: s.shown[bi].label, b: s.shown[bi].brief });
+      if (s.shown[bi].brief) briefs.push({ id: s.shown[bi].id, label: s.shown[bi].label, b: s.shown[bi].brief });
     }
     var g = convoGroups();
     var order = ['waiting', 'done', 'working'];
@@ -957,12 +957,12 @@
     } else if (briefs.length === 1) {
       var b = briefs[0].b;
       setText('brief-when', briefWhen(b));
-      bh = briefHtml(b);
+      bh = (machineTag(briefs[0].id) ? '<div class="brief-mtag">' + machineTag(briefs[0].id) + '</div>' : '') + briefHtml(b);
       if (!briefIsToday(b)) bh = '<div class="muted" style="margin-bottom:12px">Today\'s brief arrives at 07:00. Showing ' + esc(b.date) + '.</div>' + bh;
     } else {
       setText('brief-when', '');
       for (var bj = 0; bj < briefs.length; bj++) {
-        bh += '<div class="brief-machine"><div class="cl-sub">' + esc(briefs[bj].label) + ' · ' + esc(briefWhen(briefs[bj].b)) + '</div>' +
+        bh += '<div class="brief-machine"><div class="cl-sub">' + machineTag(briefs[bj].id) + esc(briefWhen(briefs[bj].b)) + '</div>' +
           briefHtml(briefs[bj].b) + '</div>';
       }
     }
@@ -1019,7 +1019,7 @@
       var bullets = [];
       for (var q = 0; q < today.length; q++) {
         var tbb = today[q].b;
-        if (tbb.headline) oh += '<div class="cl-headline">' + (today.length > 1 ? '<b>' + esc(today[q].label) + '</b> ' : '') + esc(tbb.headline) + '</div>';
+        if (tbb.headline) oh += '<div class="cl-headline">' + machineTag(today[q].id) + esc(tbb.headline) + '</div>';
         for (var x = 0; x < tbb.sections.length; x++) {
           for (var y = 0; y < tbb.sections[x].items.length; y++) bullets.push(tbb.sections[x].items[y]);
         }

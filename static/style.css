@@ -734,3 +734,5 @@ html, body {
 .mtag-1 { background: rgba(165, 139, 255, 0.24); color: #d6caff; }
 .mtag-2 { background: rgba(30, 215, 96, 0.18); color: #a6f0c0; }
 .mtag-3, .mtag-9 { background: rgba(255, 255, 255, 0.14); color: #e3e6eb; }
+.brief-mtag { margin-bottom: 8px; }
+.cl-sub .mtag { letter-spacing: 0.5px; }
