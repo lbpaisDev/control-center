@@ -713,7 +713,6 @@ html, body {
 .pc-multi .gauge .val small { font-size: 12px; }
 .pc-multi .gauge .det { font-size: 11px; }
 .pc-multi .pc-foot { padding-top: 8px; font-size: 13px; }
-.brief-machine + .brief-machine { margin-top: 18px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.07); }
 
 /* overview right column: never wider than its 290px (a long print-job name pushed it off
    screen). Both cards size to their content and share any spare height, so they fit
@@ -736,3 +735,13 @@ html, body {
 .mtag-3, .mtag-9 { background: rgba(255, 255, 255, 0.14); color: #e3e6eb; }
 .brief-mtag { margin-bottom: 8px; }
 .cl-sub .mtag { letter-spacing: 0.5px; }
+
+/* Morning brief card: PC / Mac tabs in the header, scrolling body */
+.brief-h2 { display: -webkit-flex; display: flex; -webkit-justify-content: space-between; justify-content: space-between;
+  -webkit-align-items: center; align-items: center; }
+#brief-tabs { white-space: nowrap; }
+.btab { display: inline-block; position: relative; font-size: 12px; font-weight: 700; letter-spacing: 0.5px;
+  padding: 8px 18px; margin: -8px 0 -8px 6px; border-radius: 10px; opacity: 0.45; }
+.btab.on { opacity: 1; }
+.btab-dot { position: absolute; top: -3px; right: -3px; width: 9px; height: 9px; border-radius: 5px; background: #ffb547; }
+#brief { overflow-y: auto; -webkit-overflow-scrolling: touch; min-height: 0; height: 0; padding-bottom: 8px; }

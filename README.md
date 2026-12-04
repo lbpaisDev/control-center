@@ -42,7 +42,8 @@ bottom bar). After 2 minutes without a touch it slides back to page 1.
   conversation (its session ends) keeps it; deleting it in the app removes it
   here too (not for the Mac's or WSL conversations, whose files the server
   can't see; those age out). With several machines each one carries a PC/Mac
-  badge, and so does each machine's brief. The bottom-bar chip shows anything
+  badge. Each machine's brief has a PC / Mac tab in the brief
+  card's header (a dot marks urgent items on the other); a long brief scrolls. The bottom-bar chip shows anything
   waiting on you, plus what finished or started in the last 30 min.
 - **Morning brief** is written every morning by a scheduled task in the Claude
   desktop app (Scheduled in the sidebar). It reads your calendar, mail, tasks

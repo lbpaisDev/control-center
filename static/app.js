@@ -941,6 +941,16 @@
 
   function briefWhen(b) { return (briefIsToday(b) ? 'today' : b.date) + ' · ' + fmtTime(new Date(b.generated_at)); }
 
+  var briefTab = null; // machine id picked on the brief card's PC/Mac tabs
+
+  function briefUrgent(b) {
+    if (!briefIsToday(b)) return false;
+    for (var i = 0; i < b.sections.length; i++) {
+      for (var j = 0; j < b.sections[i].items.length; j++) if (b.sections[i].items[j].urgent) return true;
+    }
+    return false;
+  }
+
   function renderClaude(s) {
     var briefs = [];
     for (var bi = 0; bi < (s.shown || []).length; bi++) {
@@ -949,23 +959,31 @@
     var g = convoGroups();
     var order = ['waiting', 'done', 'working'];
 
-    // --- full page: brief (one per machine; labelled when several)
+    // --- full page: brief. One per machine: with several, PC / Mac tabs in the card
+    // header show one at a time (a dot marks urgent items on the other); the body scrolls.
     var bh = '';
+    var th = '';
     if (!briefs.length) {
       bh = '<div class="muted">No brief yet. It\'s written every morning at 07:00.</div>';
       setText('brief-when', '');
-    } else if (briefs.length === 1) {
-      var b = briefs[0].b;
-      setText('brief-when', briefWhen(b));
-      bh = (machineTag(briefs[0].id) ? '<div class="brief-mtag">' + machineTag(briefs[0].id) + '</div>' : '') + briefHtml(b);
-      if (!briefIsToday(b)) bh = '<div class="muted" style="margin-bottom:12px">Today\'s brief arrives at 07:00. Showing ' + esc(b.date) + '.</div>' + bh;
     } else {
-      setText('brief-when', '');
-      for (var bj = 0; bj < briefs.length; bj++) {
-        bh += '<div class="brief-machine"><div class="cl-sub">' + machineTag(briefs[bj].id) + esc(briefWhen(briefs[bj].b)) + '</div>' +
-          briefHtml(briefs[bj].b) + '</div>';
+      var sel = briefs[0];
+      for (var bs = 0; bs < briefs.length; bs++) if (briefs[bs].id === briefTab) sel = briefs[bs];
+      if (briefs.length > 1) {
+        var ids = machineIds();
+        for (var bt = 0; bt < briefs.length; bt++) {
+          var mi = ids.indexOf(briefs[bt].id);
+          th += '<span class="btab mtag-' + (mi < 0 ? 9 : mi % 4) + (briefs[bt] === sel ? ' on' : '') +
+            '" data-cmd="brief-tab" data-arg="' + esc(briefs[bt].id) + '">' + esc(briefs[bt].label) +
+            (briefs[bt] !== sel && briefUrgent(briefs[bt].b) ? '<i class="btab-dot"></i>' : '') + '</span>';
+        }
       }
+      var b = sel.b;
+      setText('brief-when', briefWhen(b));
+      bh = (briefs.length === 1 && machineTag(sel.id) ? '<div class="brief-mtag">' + machineTag(sel.id) + '</div>' : '') + briefHtml(b);
+      if (!briefIsToday(b)) bh = '<div class="muted" style="margin-bottom:12px">Today\'s brief arrives at 07:00. Showing ' + esc(b.date) + '.</div>' + bh;
     }
+    setHtml('brief-tabs', th);
     setHtml('brief', bh);
 
     // --- full page: spotlight (first one that needs you, else the most recent), then the rest
@@ -1197,6 +1215,10 @@
       renderClock();
     } else if (cmd === 'page') {
       goTo(pageIndexOf(arg), true);
+    } else if (cmd === 'brief-tab') {
+      briefTab = arg;
+      $('brief').scrollTop = 0;
+      renderClaude(state);
     } else if (cmd === 'sheet-close') {
       closeSheet();
     } else if (cmd === 'transfer') {
