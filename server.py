@@ -983,8 +983,14 @@ class ClaudeStatus:
         key = machine + ":" + str(body.get("session") or project)[:40]
         with self._lock:
             if event == "SessionEnd":
-                self._sessions.pop(key, None)
-                self._save()
+                # The Claude app ends a session's process when you leave or close it, but
+                # the conversation stays in its list: keep it (it was mid-turn: now done).
+                # It goes when its transcript is deleted (this PC) or after 8 h.
+                old = self._sessions.get(key)
+                if old and old.get("state") == "working":
+                    old["state"] = "done"
+                    old["at"] = int(time.time() * 1000)
+                    self._save()
                 return
             state = self.STATES.get(event)
             if state:
