@@ -11,7 +11,7 @@ on very old devices: the page is built for an iPad 2 (iOS 9.3.5, Safari 9).
 - Bambu printer status over local MQTT (progress, time left, temps, AMS colours)
 - PC stats (CPU, RAM, NVIDIA GPU, disks, network)
 - Claude: daily morning brief + which Claude Code conversations need you
-- Two machines behind a KVM: shows the one that is not on your screens
+- Two machines (PC + Mac): shows both while they're online
 - Bottom bar: countdowns, Google Form response counts, page dots, Claude Code status
 - Night mode: dim clock (+ running print, Claude status); tap to wake
 
@@ -39,7 +39,8 @@ bottom bar). After 2 minutes without a touch it slides back to page 1.
   see below), listed by the name they have in the Claude app (read from the
   transcript), with the folder underneath. Kept for 8 h in
   `data/claude_sessions.json`, so restarts don't lose them; deleting a
-  conversation in the app removes it here too. The bottom-bar chip shows anything
+  conversation in the app removes it here too (not for the Mac's or WSL
+  conversations, whose files the server can't see; those age out). The bottom-bar chip shows anything
   waiting on you, plus what finished or started in the last 30 min.
 - **Morning brief** is written every morning by a scheduled task in the Claude
   desktop app (Scheduled in the sidebar). It reads your calendar, mail, tasks
@@ -69,11 +70,11 @@ bottom bar). After 2 minutes without a touch it slides back to page 1.
 5. `deploy.ps1`. Static changes reload on the display by themselves; server
    changes need the task restart that `deploy.ps1` does.
 
-## Two machines (PC + Mac behind a KVM)
+## Two machines (PC + Mac)
 
-The server runs on the PC and shows the machine that is **not** on the
-screens. The KVM moves keyboard and mouse with the displays, so the machine with
-the most recent input is the one you're using:
+The server runs on the PC and shows both machines while they're online. Each
+side runs a small agent that reports its idle time (the server also works out
+which machine is on the screens from it) and, on the Mac, its stats:
 
 - **PC side:** the *Control Center agent* task (registered by `deploy.ps1`, runs at
   logon) reports the PC's idle time. The server itself can't: it runs before
@@ -82,10 +83,10 @@ the most recent input is the one you're using:
   Mac's idle time and CPU/RAM/disk/network. The Claude Code hooks and the Mac's own
   morning brief post to the PC with the machine id `mac`.
 
-The PC Stats and Claude widgets (and the bottom-bar Claude chip) show the
-machine in focus; everything else is shared. The bottom-bar machine chip shows
-which one; tap it to show the other for 15 min. If the Mac is off or asleep, the
-PC is shown. With only one machine, none of this appears.
+The PC Stats and Claude widgets (and the bottom-bar Claude chip) show every
+machine that is online at the same time: side-by-side stats, one brief per
+machine and conversations tagged with the machine they're on. If the Mac is off
+or asleep, only the PC shows, with no labels, as with a single machine.
 
 Pushes from another machine need the **agent token**, generated on first start in
 `data\agent_token.txt` (or set `agent_token` in `config.json`).
@@ -104,7 +105,7 @@ in `mac/morning-brief-prompt.md`.
 
 **Pages for one machine only:** add `data-machines="mac"` (space-separated ids)
 to a `<section class="page">`; it and its dot only appear while that machine is
-in focus. Machine labels: `"machines": {"mac": {"label": "Work Mac"}}` in
+online. Machine labels: `"machines": {"mac": {"label": "Work Mac"}}` in
 `config.json`.
 
 ## Run (background, from Windows startup)
@@ -206,6 +207,12 @@ is working, finished, or waiting for you. Use the path of your checkout:
   }
 }
 ```
+
+**Claude Code in WSL** (e.g. the desktop app's Code tab on a WSL folder) reads
+`~/.claude/settings.json` inside WSL instead: add the same block there with
+`"command": "python3"` and the WSL path (`/home/you/control-center/hooks/claude_status.py`).
+WSL can't reach Windows' 127.0.0.1, so from WSL the hook posts to the Windows host
+with the agent token of the Windows install; nothing to configure.
 
 The hook never fails a turn: if the server is off it silently does nothing.
 

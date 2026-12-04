@@ -36,8 +36,7 @@
     volUp: '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>',
     devices: '<svg viewBox="0 0 24 24"><path d="M17 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2zm-5 2a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm0 16a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9zm0-7a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"/></svg>',
     list: '<svg viewBox="0 0 24 24"><path d="M3 6h14v2H3zm0 4h14v2H3zm0 4h10v2H3zm14 0v6l5-3z"/></svg>',
-    note: '<svg viewBox="0 0 24 24"><path d="M12 3v10.6A4 4 0 1 0 14 17V7h4V3z"/></svg>',
-    monitor: '<svg viewBox="0 0 24 24"><path d="M2 4h20v13H2zm2 2v9h16V6zM8 19h8v2H8z"/></svg>'
+    note: '<svg viewBox="0 0 24 24"><path d="M12 3v10.6A4 4 0 1 0 14 17V7h4V3z"/></svg>'
   };
 
   // Weather icons are drawn as inline SVG: iOS 9 lacks most weather emoji (they show as boxes).
@@ -756,22 +755,30 @@
     setHtml('ov-printer', html + '</div></div>');
   }
 
-  /** Compact PC card for the overview page: one bar per metric. */
+  /** Compact PC card for the overview page: one bar per metric, a column per machine. */
   function renderPCMini(s) {
-    var pc = s.pc;
-    if (!pc) return;
-    if (pc.status !== 'ok') { setHtml('ov-pc', '<div class="muted">' + esc(pc.error || 'No data') + '</div>'); return; }
+    var ms = s.shown || [];
     function bar(name, pct, detail, color) {
       pct = clamp(pct || 0, 0, 100);
       return '<div class="mbar"><div class="mbar-head"><b>' + name + '</b><span class="muted">' + detail +
         '</span></div><div class="mbar-track"><div class="mbar-fill" style="width:' + Math.round(pct) +
         '%;background:' + (loadColor(pct) || color) + '"></div></div></div>';
     }
-    var html = bar('CPU', pc.cpu, Math.round(pc.cpu) + '%', COLORS.blue) +
-      bar('RAM', pc.ram, Math.round(pc.ram) + '%', COLORS.purple);
-    if (pc.gpu) html += bar('GPU', pc.gpu.util, Math.round(pc.gpu.util || 0) + '% · ' + Math.round(pc.gpu.temp || 0) + '°C', COLORS.green);
-    if (pc.disks && pc.disks.length) html += bar('DISK', pc.disks[0].percent, pc.disks[0].free_gb + ' GB free', COLORS.amber);
-    setHtml('ov-pc', html);
+    var html = '';
+    for (var i = 0; i < ms.length; i++) {
+      var pc = ms[i].pc;
+      var h = s.multi ? '<div class="mini-host">' + esc(ms[i].label) + '</div>' : '';
+      if (pc.status !== 'ok') {
+        h += '<div class="muted" style="font-size:13px">' + esc(pc.error || 'No data') + '</div>';
+      } else {
+        h += bar('CPU', pc.cpu, Math.round(pc.cpu) + '%', COLORS.blue) +
+          bar('RAM', pc.ram, Math.round(pc.ram) + '%', COLORS.purple);
+        if (pc.gpu) h += bar('GPU', pc.gpu.util, Math.round(pc.gpu.util || 0) + '%' + (s.multi ? '' : ' · ' + Math.round(pc.gpu.temp || 0) + '°C'), COLORS.green);
+        if (pc.disks && pc.disks.length) h += bar('DISK', pc.disks[0].percent, s.multi ? Math.round(pc.disks[0].percent) + '%' : pc.disks[0].free_gb + ' GB free', COLORS.amber);
+      }
+      html += s.multi ? '<div class="mini-col">' + h + '</div>' : h;
+    }
+    setHtml('ov-pc', s.multi ? '<div class="mini-cols">' + html + '</div>' : html || '<div class="muted">No data</div>');
   }
 
   // ---------------------------------------------------------------- widget: PC
@@ -782,29 +789,44 @@
       '<div class="det">' + detail + '</div></div>';
   }
 
-  function renderPC(s) {
-    var pc = s.pc;
-    if (!pc) return;
-    if (pc.status !== 'ok') { setText('pc-title', pc.label || 'PC'); setHtml('pc', '<div class="muted">' + esc(pc.error || 'No data') + '</div>'); return; }
-    setText('pc-title', pc.host || 'PC');
+  /** Gauges and network line of one machine. */
+  function pcHtml(pc) {
+    if (pc.status !== 'ok') return '<div class="muted">' + esc(pc.error || 'No data') + '</div>';
+    var pctTag = '<small>%</small>';
     var html = '<div class="gauges">' +
-      gauge('CPU', pc.cpu, Math.round(pc.cpu) + '<small style="font-size:16px">%</small>', '&nbsp;', COLORS.blue) +
-      gauge('RAM', pc.ram, Math.round(pc.ram) + '<small style="font-size:16px">%</small>',
-        pc.ram_used + ' / ' + pc.ram_total + ' GB', COLORS.purple);
+      gauge('CPU', pc.cpu, Math.round(pc.cpu) + pctTag, '&nbsp;', COLORS.blue) +
+      gauge('RAM', pc.ram, Math.round(pc.ram) + pctTag, pc.ram_used + ' / ' + pc.ram_total + ' GB', COLORS.purple);
     if (pc.gpu) {
       var g = pc.gpu;
-      html += gauge('GPU', g.util, Math.round(g.util || 0) + '<small style="font-size:16px">%</small>',
+      html += gauge('GPU', g.util, Math.round(g.util || 0) + pctTag,
         Math.round(g.temp || 0) + '°C · ' + (g.mem_used / 1024).toFixed(1) + ' GB' +
         (g.power ? ' · ' + Math.round(g.power) + ' W' : ''), COLORS.green);
     }
     if (pc.disks && pc.disks.length) {
       var d = pc.disks[0];
-      html += gauge('Disk ' + esc(d.name), d.percent, Math.round(d.percent) + '<small style="font-size:16px">%</small>',
-        d.free_gb + ' GB free', COLORS.amber);
+      html += gauge(/^disk$/i.test(d.name) ? 'Disk' : 'Disk ' + esc(d.name), d.percent, Math.round(d.percent) + pctTag, d.free_gb + ' GB free', COLORS.amber);
     }
-    html += '</div><div class="pc-foot"><span>↓ ' + fmtRate(pc.rx) + '</span><span>↑ ' + fmtRate(pc.tx) +
+    return html + '</div><div class="pc-foot"><span>↓ ' + fmtRate(pc.rx) + '</span><span>↑ ' + fmtRate(pc.tx) +
       '</span><span>up ' + fmtUptime(pc.uptime) + '</span></div>';
-    setHtml('pc', html);
+  }
+
+  function renderPC(s) {
+    var ms = s.shown || [];
+    if (!ms.length) return;
+    if (!s.multi) {
+      setText('pc-title', ms[0].pc.host || ms[0].label);
+      setHtml('pc', pcHtml(ms[0].pc));
+      return;
+    }
+    var names = [];
+    var html = '';
+    for (var i = 0; i < ms.length; i++) {
+      names.push(ms[i].label);
+      html += '<div class="pc-machine"><div class="cl-sub">' + esc(ms[i].label) +
+        (ms[i].pc.host && ms[i].pc.host !== ms[i].label ? ' · ' + esc(ms[i].pc.host) : '') + '</div>' + pcHtml(ms[i].pc) + '</div>';
+    }
+    setText('pc-title', names.join(' & '));
+    setHtml('pc', '<div class="pc-multi">' + html + '</div>');
   }
 
   // ---------------------------------------------------------------- bottom bar
@@ -821,6 +843,7 @@
       var s = list[i];
       var recent = t - s.at < 30 * 60000;
       var name = s.name || s.project;
+      if (machineIds().length > 1 && s.machine) name = (machineLabel(s.machine) || s.machine) + ': ' + name;
       if (s.state === 'waiting') add(waiting, name);
       else if (s.state === 'done' && recent) add(done, name);
       else if (s.state === 'working' && recent) add(working, name);
@@ -874,7 +897,25 @@
   function convoName(s) { return s.name || s.project; }
 
   /** Folder name, shown under the title when the title doesn't already say it. */
-  function convoFolder(s) { return s.name && s.name !== s.project ? s.project + ' · ' : ''; }
+  function convoFolder(s) {
+    return s.name && s.name !== s.project ? s.project + ' · ' : '';
+  }
+
+  /** Machine ids in server order (this PC first); a badge only shows when there are several. */
+  function machineIds() {
+    var ids = [];
+    var ms = (state && state.machines) || {};
+    for (var id in ms) if (ms.hasOwnProperty(id)) ids.push(id);
+    return ids;
+  }
+
+  /** Coloured PC / Mac badge for a conversation; '' with a single machine. */
+  function machineTag(id) {
+    var ids = machineIds();
+    if (ids.length < 2 || !id) return '';
+    var i = ids.indexOf(id);
+    return '<span class="mtag mtag-' + (i < 0 ? 9 : i % 4) + '">' + esc(machineLabel(id) || id) + '</span>';
+  }
 
   function briefIsToday(b) {
     if (!b || !b.date) return false;
@@ -882,29 +923,48 @@
     return b.date === d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
   }
 
+  /** Sections of one brief. */
+  function briefHtml(b) {
+    var bh = '';
+    if (b.headline) bh += '<div class="brief-headline">' + esc(b.headline) + '</div>';
+    for (var i = 0; i < b.sections.length; i++) {
+      var sec = b.sections[i];
+      if (!sec.items.length) continue;
+      bh += '<div class="brief-sec"><div class="brief-sec-title">' + briefIcon(sec.icon) + esc(sec.title) + '</div>';
+      for (var j = 0; j < sec.items.length; j++) {
+        bh += '<div class="brief-item' + (sec.items[j].urgent ? ' urgent' : '') + '">' + esc(sec.items[j].text) + '</div>';
+      }
+      bh += '</div>';
+    }
+    return bh;
+  }
+
+  function briefWhen(b) { return (briefIsToday(b) ? 'today' : b.date) + ' · ' + fmtTime(new Date(b.generated_at)); }
+
   function renderClaude(s) {
-    var b = s.brief;
+    var briefs = [];
+    for (var bi = 0; bi < (s.shown || []).length; bi++) {
+      if (s.shown[bi].brief) briefs.push({ label: s.shown[bi].label, b: s.shown[bi].brief });
+    }
     var g = convoGroups();
     var order = ['waiting', 'done', 'working'];
 
-    // --- full page: brief
+    // --- full page: brief (one per machine; labelled when several)
     var bh = '';
-    if (!b) {
+    if (!briefs.length) {
       bh = '<div class="muted">No brief yet. It\'s written every morning at 07:00.</div>';
       setText('brief-when', '');
-    } else {
-      setText('brief-when', (briefIsToday(b) ? 'today' : b.date) + ' · ' + fmtTime(new Date(b.generated_at)));
-      if (b.headline) bh += '<div class="brief-headline">' + esc(b.headline) + '</div>';
-      for (var i = 0; i < b.sections.length; i++) {
-        var sec = b.sections[i];
-        if (!sec.items.length) continue;
-        bh += '<div class="brief-sec"><div class="brief-sec-title">' + briefIcon(sec.icon) + esc(sec.title) + '</div>';
-        for (var j = 0; j < sec.items.length; j++) {
-          bh += '<div class="brief-item' + (sec.items[j].urgent ? ' urgent' : '') + '">' + esc(sec.items[j].text) + '</div>';
-        }
-        bh += '</div>';
-      }
+    } else if (briefs.length === 1) {
+      var b = briefs[0].b;
+      setText('brief-when', briefWhen(b));
+      bh = briefHtml(b);
       if (!briefIsToday(b)) bh = '<div class="muted" style="margin-bottom:12px">Today\'s brief arrives at 07:00. Showing ' + esc(b.date) + '.</div>' + bh;
+    } else {
+      setText('brief-when', '');
+      for (var bj = 0; bj < briefs.length; bj++) {
+        bh += '<div class="brief-machine"><div class="cl-sub">' + esc(briefs[bj].label) + ' · ' + esc(briefWhen(briefs[bj].b)) + '</div>' +
+          briefHtml(briefs[bj].b) + '</div>';
+      }
     }
     setHtml('brief', bh);
 
@@ -916,10 +976,10 @@
     if (top) {
       var tm = CONVO_STATES[top.state] || CONVO_STATES.done;
       ch += '<div class="spot ' + top.state + '">' +
-        '<div class="spot-head"><span class="spot-pill" style="background:' + tm.color + '">' + tm.label + '</span>' +
+        '<div class="spot-head"><span><span class="spot-pill" style="background:' + tm.color + '">' + tm.label + '</span>' + machineTag(top.machine) + '</span>' +
         '<span class="convo-ago">' + (ago(t - top.at) === 'now' ? 'just now' : ago(t - top.at) + ' ago') + '</span></div>' +
         '<div class="spot-name">' + esc(convoName(top)) + '</div>' +
-        (top.name && top.name !== top.project ? '<div class="spot-folder">' + esc(top.project) + '</div>' : '') +
+        (convoFolder(top) ? '<div class="spot-folder">' + esc(convoFolder(top).replace(/ · $/, '')) + '</div>' : '') +
         (top.message ? '<div class="spot-msg">' + esc(top.message) + '</div>' : '') +
         (top.reply ? '<div class="spot-reply">' + esc(top.reply) + '</div>'
           : (!top.message ? '<div class="spot-msg">' + tm.text + '</div>' : '')) +
@@ -934,7 +994,7 @@
       for (var m = 0; m < items.length; m++) {
         var it = items[m];
         ch += '<div class="convo ' + order[k] + '"><span class="convo-dot" style="background:' + meta.color + '"></span>' +
-          '<div class="convo-main"><div class="convo-proj">' + esc(convoName(it)) + '</div>' +
+          '<div class="convo-main"><div class="convo-proj">' + machineTag(it.machine) + esc(convoName(it)) + '</div>' +
           '<div class="convo-msg">' + esc(convoFolder(it) + (it.message || meta.text)) + '</div></div>' +
           '<span class="convo-ago">' + ago(t - it.at) + '</span></div>';
       }
@@ -945,21 +1005,26 @@
     var oh = '';
     var shown = 0;
     for (var w = 0; w < g.waiting.length && shown < 3; w++, shown++) {
-      oh += '<div class="cl-item waiting"><div class="cl-proj">' + esc(convoName(g.waiting[w])) + '</div>' +
+      oh += '<div class="cl-item waiting"><div class="cl-proj">' + machineTag(g.waiting[w].machine) + esc(convoName(g.waiting[w])) + '</div>' +
         '<div class="cl-msg">' + esc(g.waiting[w].message || 'Waiting for you') + '</div></div>';
     }
     for (var d = 0; d < g.done.length && shown < 3; d++, shown++) {
-      oh += '<div class="cl-item done"><div class="cl-proj">' + esc(convoName(g.done[d])) + '</div>' +
+      oh += '<div class="cl-item done"><div class="cl-proj">' + machineTag(g.done[d].machine) + esc(convoName(g.done[d])) + '</div>' +
         '<div class="cl-msg">Finished · ' + (ago(t - g.done[d].at) === 'now' ? 'just now' : ago(t - g.done[d].at) + ' ago') + '</div></div>';
     }
-    if (b && briefIsToday(b)) {
+    var today = [];
+    for (var tb = 0; tb < briefs.length; tb++) if (briefIsToday(briefs[tb].b)) today.push(briefs[tb]);
+    if (today.length) {
       oh += '<div class="cl-sub" style="margin-top:' + (shown ? 12 : 0) + 'px">Today</div>';
-      if (b.headline) oh += '<div class="cl-headline">' + esc(b.headline) + '</div>';
       var bullets = [];
-      for (var x = 0; x < b.sections.length; x++) {
-        for (var y = 0; y < b.sections[x].items.length; y++) bullets.push(b.sections[x].items[y]);
+      for (var q = 0; q < today.length; q++) {
+        var tbb = today[q].b;
+        if (tbb.headline) oh += '<div class="cl-headline">' + (today.length > 1 ? '<b>' + esc(today[q].label) + '</b> ' : '') + esc(tbb.headline) + '</div>';
+        for (var x = 0; x < tbb.sections.length; x++) {
+          for (var y = 0; y < tbb.sections[x].items.length; y++) bullets.push(tbb.sections[x].items[y]);
+        }
       }
-      bullets.sort(function (p, q) { return (q.urgent ? 1 : 0) - (p.urgent ? 1 : 0); });
+      bullets.sort(function (p, q2) { return (q2.urgent ? 1 : 0) - (p.urgent ? 1 : 0); });
       for (var z = 0; z < bullets.length && z < 5; z++) {
         oh += '<div class="cl-bullet' + (bullets[z].urgent ? ' urgent' : '') + '">' + esc(bullets[z].text) + '</div>';
       }
@@ -994,10 +1059,6 @@
       }
     }
     setHtml('bar-left', parts.join(''));
-    var ids = machineIds();
-    var m = ids.length > 1 && state.machines[state.view];
-    setHtml('machine', m ? '<span class="chip machine' + (focusOverride ? ' manual' : '') + '" data-cmd="machine">' +
-      ICONS.monitor + esc(m.label) + (focusOverride ? ' · manual' : '') + '</span>' : '');
     var cs = claudeSummary();
     setHtml('claude', cs ? '<span class="chip ' + cs.cls + '">' + esc(cs.text) + '</span>' : '');
   }
@@ -1008,65 +1069,54 @@
     if (el.className !== cls) el.className = cls;
   }
 
-  // ---------------------------------------------------------------- machines (PC / Mac behind the KVM)
+  // ---------------------------------------------------------------- machines (PC / Mac)
 
-  // The server picks the machine that isn't on the screens (state.focus); tapping
-  // the machine chip shows another one for FOCUS_OVERRIDE_MS.
-  var FOCUS_OVERRIDE_MS = 15 * 60000;
-  var focusOverride = null; // { id, until }
+  // Every machine that is online shows at once: the PC card, the briefs and the
+  // conversations cover all of them, each labelled when there is more than one.
 
-  function machineIds() {
-    var ids = [];
-    var ms = (state && state.machines) || {};
-    for (var k in ms) if (ms.hasOwnProperty(k)) ids.push(k);
-    return ids;
-  }
+  var rawState = null; // /api/state as received; `state` adds the per-machine lists below
 
-  var rawState = null; // /api/state as received; `state` is it narrowed to one machine
-
-  /** Narrows the state to one machine, so the PC and Claude widgets show only its data. */
-  function applyFocus(raw) {
+  /** Adds s.shown (online machines: {id, label, pc, brief}) and s.multi to the state. */
+  function applyMachines(raw) {
     var s = {};
     for (var k in raw) if (raw.hasOwnProperty(k)) s[k] = raw[k];
     var ms = s.machines || {};
-    if (focusOverride && (Date.now() > focusOverride.until || !ms[focusOverride.id] || focusOverride.id === s.focus)) {
-      focusOverride = null;
+    s.shown = [];
+    for (var id in ms) {
+      if (!ms.hasOwnProperty(id) || !ms[id].online) continue;
+      s.shown.push({ id: id, label: ms[id].label, brief: ms[id].brief || null,
+        pc: ms[id].pc || { status: 'offline', error: ms[id].label + ' is offline or asleep' } });
     }
-    var id = focusOverride ? focusOverride.id : s.focus;
-    var m = ms[id] || {};
-    s.view = id;
-    s.pc = m.pc || (m.label ? { status: 'offline', label: m.label, error: m.label + ' is offline or asleep' } : null);
-    s.brief = m.brief || null;
+    s.multi = s.shown.length > 1;
+    var ids = [];
+    for (var i = 0; i < s.shown.length; i++) ids.push(s.shown[i].id);
     var all = s.claude || [];
     s.claude = [];
-    for (var i = 0; i < all.length; i++) if (!all[i].machine || all[i].machine === id) s.claude.push(all[i]);
-    filterPages(id);
+    for (var j = 0; j < all.length; j++) if (!all[j].machine || ids.indexOf(all[j].machine) >= 0) s.claude.push(all[j]);
+    filterPages(ids);
     return s;
   }
 
-  /** Pages with data-machines="mac" (space-separated ids) only show for those machines. */
+  /** Label of a machine id, for tagging conversations when several machines show. */
+  function machineLabel(id) {
+    var m = id && state && state.machines && state.machines[id];
+    return m ? m.label : '';
+  }
+
+  /** Pages with data-machines="mac" (space-separated ids) only show while one of them is online. */
   var pagesFor = null;
-  function filterPages(id) {
-    if (pagesFor === id) return;
-    pagesFor = id;
+  function filterPages(ids) {
+    var key = ids.join(' ');
+    if (pagesFor === key) return;
+    pagesFor = key;
     var secs = $('track').querySelectorAll('.page');
     for (var i = 0; i < secs.length; i++) {
       var only = secs[i].getAttribute('data-machines');
-      var off = only && (' ' + only + ' ').indexOf(' ' + id + ' ') < 0;
+      var off = !!only;
+      for (var j = 0; off && j < ids.length; j++) if ((' ' + only + ' ').indexOf(' ' + ids[j] + ' ') >= 0) off = false;
       secs[i].className = secs[i].className.replace(/\s*\boff\b/g, '') + (off ? ' off' : '');
     }
-    pager.index = 0;
     layoutPages();
-  }
-
-  function cycleMachine() {
-    var ids = machineIds();
-    if (ids.length < 2) return;
-    var next = ids[(ids.indexOf(state.view) + 1) % ids.length];
-    focusOverride = next === state.focus ? null : { id: next, until: Date.now() + FOCUS_OVERRIDE_MS };
-    toast(next === state.focus ? 'Back to automatic' : 'Showing ' + state.machines[next].label + ' for 15 min');
-    state = applyFocus(rawState);
-    render();
   }
 
   // ---------------------------------------------------------------- widget registry
@@ -1105,7 +1155,7 @@
           data.spotify._recv = Date.now();
         }
         rawState = data;
-        state = applyFocus(data);
+        state = applyMachines(data);
         render();
       } else {
         failures++;
@@ -1145,8 +1195,6 @@
       var secs = (state && state.config && state.config.night && state.config.night.wake_seconds) || 120;
       wakeUntil = Date.now() + secs * 1000;
       renderClock();
-    } else if (cmd === 'machine') {
-      cycleMachine();
     } else if (cmd === 'page') {
       goTo(pageIndexOf(arg), true);
     } else if (cmd === 'sheet-close') {

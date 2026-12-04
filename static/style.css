@@ -152,9 +152,6 @@ html, body {
 .chip.done { background: rgba(30, 215, 96, 0.16); color: #a6f0c0; }
 .chip.working { background: rgba(91, 156, 255, 0.18); color: #bcd5ff; }
 #bar-right .chip { margin-right: 10px; }
-.chip.machine { background: rgba(255, 255, 255, 0.10); color: #e6e9ee; }
-.chip.machine.manual { background: rgba(178, 132, 255, 0.22); color: #dccbff; }
-.chip.machine svg { width: 14px; height: 14px; fill: currentColor; vertical-align: -2px; margin-right: 6px; }
 .page.off { display: none; }
 
 .conn {
@@ -695,3 +692,45 @@ html, body {
   font-size: 15px; text-align: center;
   z-index: 30;
 }
+
+/* ---------------------------------------------------------------- several machines at once */
+
+.gauge .val small { font-size: 16px; }
+.mini-cols { display: -webkit-flex; display: flex; }
+.mini-col { -webkit-flex: 1 1 0px; flex: 1 1 0px; min-width: 0; }
+.mini-col + .mini-col { margin-left: 14px; }
+.mini-host { font-size: 11px; font-weight: 600; letter-spacing: 1.4px; text-transform: uppercase; color: #8b93a1; margin-bottom: 6px; }
+.pc-multi { -webkit-flex: 1 1 auto; flex: 1 1 auto; display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; }
+.pc-machine {
+  -webkit-flex: 1 1 0px; flex: 1 1 0px;
+  display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column;
+  -webkit-justify-content: space-between; justify-content: space-between;
+}
+.pc-multi .pc-machine + .pc-machine { margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.07); }
+.pc-multi .gauge { width: 25%; padding: 10px 0 14px; }
+.pc-multi .gauge .ring-wrap, .pc-multi .gauge svg { width: 104px; height: 104px; }
+.pc-multi .gauge .val { line-height: 104px; font-size: 26px; }
+.pc-multi .gauge .val small { font-size: 12px; }
+.pc-multi .gauge .det { font-size: 11px; }
+.pc-multi .pc-foot { padding-top: 8px; font-size: 13px; }
+.brief-machine + .brief-machine { margin-top: 18px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.07); }
+
+/* overview right column: never wider than its 290px (a long print-job name pushed it off
+   screen). Both cards size to their content and share any spare height, so they fit
+   down to Safari's ~672px-tall viewport, with one or two machines. */
+.ov-row > .ov-stack { width: 290px; min-width: 0; }
+.ov-stack > .card { min-width: 0; overflow: hidden; }
+.ov-stack > .ov-printer { -webkit-flex: 1 1 auto; flex: 1 1 auto; }
+.ov-stack > .ov-pc { -webkit-flex: 1 1 auto; flex: 1 1 auto; min-height: 0; }
+.mini-cols .mbar { margin-bottom: 6px; }
+.mini-cols .mbar:last-child { margin-bottom: 0; }
+.mini-host { margin-bottom: 4px; }
+
+/* PC / Mac badge on Claude conversations (only when several machines exist) */
+.mtag { display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase;
+  padding: 2px 6px; border-radius: 6px; margin-right: 7px; vertical-align: 2px; line-height: 1.2; }
+.spot-head .mtag { margin-left: 8px; vertical-align: 1px; }
+.mtag-0 { background: rgba(91, 156, 255, 0.22); color: #bcd5ff; }
+.mtag-1 { background: rgba(165, 139, 255, 0.24); color: #d6caff; }
+.mtag-2 { background: rgba(30, 215, 96, 0.18); color: #a6f0c0; }
+.mtag-3, .mtag-9 { background: rgba(255, 255, 255, 0.14); color: #e3e6eb; }

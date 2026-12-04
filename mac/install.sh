@@ -120,5 +120,5 @@ print("Claude Code hooks added to", p)
 PY
 
 echo
-echo "Done. Within a few seconds the Control Center shows the Mac whenever the KVM is on the PC."
+echo "Done. Within a few seconds the Control Center shows the Mac next to the PC."
 echo "Morning brief for this Claude account: see $DIR/morning-brief-prompt.md"

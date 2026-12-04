@@ -2,8 +2,8 @@
 """Dashboard agent: tells the dashboard how long this machine has been idle
 (keyboard/mouse) and, with --stats, its CPU/RAM/disk/network.
 
-The KVM moves keyboard and mouse with the screens, so the machine with the most
-recent input is the one on the screens and the Control Center shows the other one.
+The Control Center shows every machine that reports in: no report for 30 s
+means the machine is offline or asleep and its card disappears.
 
 - Mac:  runs at login from a LaunchAgent (see mac/install.sh), with --stats.
 - PC:   runs at logon from the "Control Center agent" task, idle only (the

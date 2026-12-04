@@ -1002,15 +1002,17 @@ class ClaudeStatus:
     def snapshot(self, local_machine):
         """Conversations seen in the last 8 h. For this PC's conversations the transcript
         must still exist (deleting one in the Claude app removes it here too); other
-        machines' paths can't be checked from here. Paths stay server-side."""
+        machines' paths, and WSL paths (/home/...), can't be checked from here.
+        Paths stay server-side."""
         now = time.time() * 1000
         with self._lock:
             changed = False
             for key in list(self._sessions):
                 s = self._sessions[key]
                 s.setdefault("machine", local_machine)  # entries saved before machines existed
-                gone = (s["machine"] == local_machine and s.get("transcript")
-                        and not os.path.exists(s["transcript"]))
+                t = s.get("transcript") or ""
+                native = bool(os.path.splitdrive(t)[0]) if os.name == "nt" else t.startswith("/")
+                gone = s["machine"] == local_machine and native and not os.path.exists(t)
                 if now - s["at"] > 8 * 3600e3 or gone:
                     del self._sessions[key]
                     changed = True
@@ -1075,8 +1077,8 @@ class Brief:
 
 # --------------------------------------------------------------------------
 # Machines: this PC plus others (the Mac) that push their data with hooks/agent.py.
-# The KVM moves keyboard and mouse together with the screens, so the machine with
-# the most recent input is the one on the screens; the dashboard shows the other.
+# The page shows every machine that is online. Idle times also tell which one is
+# on the screens (the KVM moves keyboard and mouse with them): the most recently used.
 # --------------------------------------------------------------------------
 
 MACHINE_ID = re.compile(r"^[a-z0-9-]{1,20}$")
@@ -1282,14 +1284,15 @@ class Handler(BaseHTTPRequestHandler):
 
     def _machine(self, body):
         """Which machine a push comes from, or None if it isn't allowed. This PC needs
-        no token; other machines must send the agent token."""
+        no token from 127.0.0.1; anything else (the Mac, WSL on this PC) must send
+        the agent token."""
         mid = str(body.get("machine") or APP.machines.local)
         if not MACHINE_ID.match(mid):
             return None
         if self._is_local() and mid == APP.machines.local:
             return mid
         token = (self.headers.get("X-Dashboard-Token") or "").strip()
-        if mid != APP.machines.local and hmac.compare_digest(token.encode(), APP.agent_token.encode()):
+        if token and hmac.compare_digest(token.encode(), APP.agent_token.encode()):
             return mid
         return None
 

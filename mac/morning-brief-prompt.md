@@ -1,6 +1,6 @@
 # Morning brief for the Mac's Claude account (optional)
 
-Shown on the Control Center's Claude page while the Mac is in focus. To set it up, open the
+Shown on the Control Center's Claude page next to the PC's brief. To set it up, open the
 Claude desktop app on the Mac → Scheduled → New task, name it "Control Center morning
 brief", schedule it daily at 07:00, and paste everything below the line as the
 prompt. Leave out the Email part if work mail shouldn't appear on a screen at home.
